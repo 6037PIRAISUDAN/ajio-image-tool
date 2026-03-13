@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>AJIO Image Ordering Tool</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tsparticles@2/tsparticles.bundle.min.js"></script>
+
+<style>
+
+*{box-sizing:border-box;}
+
+body{
+font-family:"Segoe UI",Arial;
+margin:0;
+padding:30px;
+color:white;
+background:#0f2027;
+overflow-x:hidden;
+}
+
+/* Particle background */
+#particles{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+z-index:-1;
+}
+
+/* Glassmorphism */
+.glass{
+background:rgba(255,255,255,0.08);
+backdrop-filter:blur(12px);
+border-radius:20px;
+padding:20px;
+box-shadow:0 10px 30px rgba(0,0,0,.3);
+}
+
+/* Title */
+
+.title{
+font-size:36px;
+font-weight:900;
+text-align:center;
+margin-bottom:30px;
+letter-spacing:3px;
+}
+
+/* Toolbar */
+
+.toolbar{
+text-align:center;
+margin-bottom:30px;
+}
+
+input[type="file"]{
+background:linear-gradient(135deg,#ff416c,#ff4b2b);
+padding:14px 22px;
+border-radius:12px;
+font-weight:800;
+font-size:16px;
+border:none;
+color:white;
+cursor:pointer;
+}
+
+/* Buttons */
+
+button{
+padding:12px 26px;
+border:none;
+border-radius:30px;
+font-weight:800;
+font-size:14px;
+cursor:pointer;
+margin:8px;
+color:white;
+background:linear-gradient(135deg,#ff512f,#dd2476);
+transition:.25s;
+}
+
+button:hover{
+transform:scale(1.05);
+}
+
+#downloadBtn{
+background:linear-gradient(135deg,#00c853,#00e676);
+}
+
+/* Product sections */
+
+.product{
+margin-top:45px;
+}
+
+.product-title{
+font-size:21px;
+font-weight:900;
+color:#ff7070;
+margin-bottom:14px;
+}
+
+/* Grid */
+
+.grid{
+display:grid;
+grid-template-columns:repeat(auto-fill,180px);
+gap:18px;
+}
+
+/* Image cards */
+
+.image-box{
+background:rgba(255,255,255,0.1);
+border-radius:15px;
+padding:9px;
+position:relative;
+cursor:grab;
+transition:.25s;
+backdrop-filter:blur(8px);
+}
+
+.image-box:hover{
+transform:translateY(-6px) scale(1.03);
+}
+
+.image-box img{
+width:100%;
+height:155px;
+object-fit:contain;
+border-radius:10px;
+}
+
+.model{
+margin-top:6px;
+font-weight:900;
+color:#00e5ff;
+text-align:center;
+font-size:15px;
+}
+
+/* Remove button */
+
+.remove{
+position:absolute;
+top:8px;
+right:8px;
+width:32px;
+height:32px;
+background:#ff0000;
+border:none;
+color:white;
+font-size:18px;
+font-weight:900;
+border-radius:7px;
+cursor:pointer;
+display:flex;
+align-items:center;
+justify-content:center;
+}
+
+/* Progress */
+
+.progress-wrap{
+width:420px;
+height:14px;
+background:#222;
+margin:12px auto;
+border-radius:10px;
+overflow:hidden;
+}
+
+.progress-bar{
+height:100%;
+width:0%;
+background:#00e676;
+transition:width .3s;
+}
+
+/* Loader */
+
+#loader{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:#0f2027;
+display:flex;
+align-items:center;
+justify-content:center;
+flex-direction:column;
+z-index:9999;
+}
+
+.loader-text{
+font-size:36px;
+font-weight:900;
+margin-bottom:20px;
+}
+
+.spinner{
+width:60px;
+height:60px;
+border:6px solid rgba(255,255,255,.2);
+border-top:6px solid #00e676;
+border-radius:50%;
+animation:spin 1s linear infinite;
+}
+
+@keyframes spin{
+0%{transform:rotate(0deg);}
+100%{transform:rotate(360deg);}
+}
+
+.watermark{
+position:fixed;
+bottom:15px;
+left:50%;
+transform:translateX(-50%);
+opacity:.55;
+letter-spacing:2px;
+font-size:13px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="particles"></div>
+
+<div id="loader">
+<div class="loader-text">𝙃𝘼𝙑𝙀 𝘼 𝙉𝙄𝘾𝙀 𝘿𝘼𝙔 😅</div>
+<div class="spinner"></div>
+</div>
+
+<div class="glass">
+
+<div class="title">𝐀𝐉𝐈𝐎 𝐈𝐦𝐚𝐠𝐞 𝐎𝐫𝐝𝐞𝐫𝐢𝐧𝐠 𝐓𝐨𝐨𝐥</div>
+
+<div class="toolbar">
+
+<input type="file" id="folderInput" webkitdirectory multiple>
+
+<br><br>
+
+<button onclick="toggleModels()">Generate Model Order</button>
+
+<button id="downloadBtn" onclick="downloadZip()">Download ZIP</button>
+
+<div class="progress-wrap">
+<div class="progress-bar" id="progress"></div>
+</div>
+
+</div>
+
+<div id="container"></div>
+
+</div>
+
+<div class="watermark">
+𝘾𝙍𝙀𝘼𝙏𝙀𝘿 𝘽𝙔 𝙋𝙄𝙍𝘼𝙄 ⚡
+</div>
+
+<script>
+
+/* Loader */
+
+window.addEventListener("load",()=>{
+setTimeout(()=>{
+document.getElementById("loader").style.display="none"
+},1500)
+})
+
+/* Particle background */
+
+tsParticles.load("particles",{
+particles:{
+number:{value:70},
+color:{value:"#00e676"},
+size:{value:2},
+move:{enable:true,speed:1},
+opacity:{value:0.5},
+links:{
+enable:true,
+distance:120,
+color:"#00e676",
+opacity:0.2
+}
+}
+})
+
+let container=document.getElementById("container")
+let progress=document.getElementById("progress")
+
+let historyStack=[]
+let redoStack=[]
+let showModels=false
+
+let fileMap=new Map()
+
+function saveState(){
+historyStack.push(container.innerHTML)
+redoStack=[]
+}
+
+function restoreEvents(){
+
+document.querySelectorAll(".image-box").forEach(box=>{
+let id=box.dataset.id
+box.file=fileMap.get(id)
+})
+
+document.querySelectorAll(".remove").forEach(btn=>{
+btn.onclick=()=>{
+saveState()
+btn.parentElement.remove()
+}
+})
+
+enableDrag()
+
+}
+
+function enableDrag(){
+
+document.querySelectorAll(".grid").forEach(grid=>{
+
+let dragged=null
+
+grid.querySelectorAll(".image-box").forEach(box=>{
+
+box.draggable=true
+
+box.addEventListener("dragstart",()=>{
+dragged=box
+box.style.opacity="0.4"
+})
+
+box.addEventListener("dragend",()=>{
+box.style.opacity="1"
+})
+
+box.addEventListener("dragover",(e)=>e.preventDefault())
+
+box.addEventListener("drop",()=>{
+
+if(dragged!==box){
+
+saveState()
+
+let nodes=[...grid.children]
+let draggedIndex=nodes.indexOf(dragged)
+let dropIndex=nodes.indexOf(box)
+
+if(draggedIndex<dropIndex)
+grid.insertBefore(dragged,box.nextSibling)
+else
+grid.insertBefore(dragged,box)
+
+}
+
+})
+
+})
+
+})
+
+}
+
+/* Undo redo */
+
+document.addEventListener("keydown",e=>{
+
+if(e.ctrlKey && e.key.toLowerCase()==="z"){
+if(historyStack.length){
+redoStack.push(container.innerHTML)
+container.innerHTML=historyStack.pop()
+restoreEvents()
+}
+}
+
+if(e.ctrlKey && e.key.toLowerCase()==="y"){
+if(redoStack.length){
+historyStack.push(container.innerHTML)
+container.innerHTML=redoStack.pop()
+restoreEvents()
+}
+}
+
+})
+
+/* Folder load */
+
+document.getElementById("folderInput").addEventListener("change",function(e){
+
+container.innerHTML=""
+fileMap.clear()
+
+let files=[...e.target.files]
+let grouped={}
+
+files.forEach(file=>{
+
+if(!file.type.startsWith("image")) return
+
+let parts=file.webkitRelativePath.split("/")
+let folder=parts[1]
+
+if(!grouped[folder]) grouped[folder]=[]
+grouped[folder].push(file)
+
+})
+
+Object.keys(grouped).forEach(folder=>{
+
+let product=document.createElement("div")
+product.className="product"
+
+let title=document.createElement("div")
+title.className="product-title"
+title.innerText=folder
+
+let grid=document.createElement("div")
+grid.className="grid"
+grid.dataset.folder=folder
+
+product.appendChild(title)
+product.appendChild(grid)
+container.appendChild(product)
+
+grouped[folder].forEach(file=>{
+
+let id=crypto.randomUUID()
+
+fileMap.set(id,file)
+
+let url=URL.createObjectURL(file)
+
+let box=document.createElement("div")
+box.className="image-box"
+box.dataset.id=id
+box.file=file
+
+box.innerHTML=`
+<button class="remove">✕</button>
+<img src="${url}">
+<div class="model"></div>
+`
+
+box.querySelector(".remove").onclick=()=>{
+saveState()
+box.remove()
+}
+
+grid.appendChild(box)
+
+})
+
+})
+
+enableDrag()
+
+})
+
+/* Model numbering */
+
+function toggleModels(){
+
+showModels=!showModels
+
+document.querySelectorAll(".grid").forEach(grid=>{
+
+let boxes=[...grid.children]
+
+boxes.forEach((box,i)=>{
+
+let label=box.querySelector(".model")
+
+if(showModels){
+
+let name="MODEL"
+if(i>0) name="MODEL"+(i+1)
+
+label.innerText=name
+box.dataset.name=name
+
+}else{
+
+label.innerText=""
+box.dataset.name=""
+
+}
+
+})
+
+})
+
+}
+
+/* ZIP export */
+
+async function downloadZip(){
+
+let zip=new JSZip()
+
+let grids=document.querySelectorAll(".grid")
+
+let total=0
+
+grids.forEach(g=>{
+total+=g.children.length
+})
+
+let done=0
+
+for(let grid of grids){
+
+let folder=grid.dataset.folder
+let zipFolder=zip.folder(folder)
+
+let boxes=[...grid.children]
+
+for(let box of boxes){
+
+let id=box.dataset.id
+let file=fileMap.get(id)
+
+if(!file) continue
+
+let name=box.dataset.name || "MODEL"
+
+zipFolder.file(name+".jpg",file)
+
+done++
+
+let percent=Math.floor((done/total)*100)
+progress.style.width=percent+"%"
+
+}
+
+}
+
+let content=await zip.generateAsync({
+type:"blob",
+compression:"DEFLATE",
+compressionOptions:{level:3}
+})
+
+let url=URL.createObjectURL(content)
+
+let a=document.createElement("a")
+a.href=url
+a.download="AJIO_OUTPUT.zip"
+
+document.body.appendChild(a)
+a.click()
+
+setTimeout(()=>{
+URL.revokeObjectURL(url)
+a.remove()
+progress.style.width="0%"
+},3000)
+
+}
+
+</script>
+
+</body>
+</html>
